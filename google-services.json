@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "981633944439",
+    "project_id": "mm-internal-logistics",
+    "storage_bucket": "mm-internal-logistics.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:981633944439:android:4dffad5c5db6900394ef72",
+        "android_client_info": {
+          "package_name": "com.mminternallogistics.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAOL-g6OjbWxYZxAFnrg6eVq9DNgw_j5lc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
