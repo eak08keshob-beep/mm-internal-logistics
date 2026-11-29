@@ -146,6 +146,7 @@ export default function LogisticsPortalScreen() {
   }, [canGoBack])
 
   const [initialLoading, setInitialLoading] = useState(true)
+  const [navBusy, setNavBusy] = useState(false)
   const [webSafeBottom, setWebSafeBottom] = useState<number | null>(null)
   const [hasWebTabBar, setHasWebTabBar] = useState(false)
   const [webPathname, setWebPathname] = useState('/')
@@ -161,6 +162,7 @@ export default function LogisticsPortalScreen() {
       let msg: {
         type?: string
         enabled?: boolean
+        busy?: boolean
         pathname?: string
         hasTabBar?: boolean
         safeBottom?: number | null
@@ -175,10 +177,13 @@ export default function LogisticsPortalScreen() {
 
       if (msg.type === '__mm_layout_state') {
         setInitialLoading(false)
+        setNavBusy(false)
         if (typeof msg.pathname === 'string') setWebPathname(msg.pathname)
         if (typeof msg.hasTabBar === 'boolean') setHasWebTabBar(msg.hasTabBar)
         if (typeof msg.safeBottom === 'number') setWebSafeBottom(msg.safeBottom)
         if (Array.isArray(msg.tabs) && msg.tabs.length > 0) setKnownTabs(msg.tabs)
+      } else if (msg.type === '__mm_nav_state') {
+        setNavBusy(Boolean(msg.busy))
       } else if (msg.type === 'request-push-token') {
         const tok = pushToken ?? (await getExpoPushToken())
         if (tok) {
@@ -284,11 +289,14 @@ export default function LogisticsPortalScreen() {
             pullToRefreshEnabled
             injectedJavaScriptBeforeContentLoaded={preloadedBridgeScript}
             onMessage={handleBridgeMessage}
+            onLoadStart={() => setNavBusy(true)}
             onLoadProgress={(e) => {
               if (e.nativeEvent.progress >= 0.7) setInitialLoading(false)
+              if (e.nativeEvent.progress >= 0.95) setNavBusy(false)
             }}
             onLoadEnd={() => {
               setInitialLoading(false)
+              setNavBusy(false)
               webViewRef.current?.injectJavaScript(
                 'if (typeof window.__MM_SYNC_LAYOUT__ === "function") window.__MM_SYNC_LAYOUT__(); true;',
               )
@@ -307,9 +315,16 @@ export default function LogisticsPortalScreen() {
             }}
             onError={(e) => {
               setInitialLoading(false)
+              setNavBusy(false)
               setLoadError(e.nativeEvent.description || 'Check your internet connection and try again.')
             }}
           />
+
+          {navBusy && !initialLoading && !locked ? (
+            <View pointerEvents="none" style={styles.navProgressTrack}>
+              <View style={styles.navProgressBar} />
+            </View>
+          ) : null}
 
           {showFallbackNav ? (
             <FallbackTabBar
@@ -347,6 +362,20 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
   webview: { flex: 1, backgroundColor: '#FFFFFF' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: '#FFFFFF' },
+  navProgressTrack: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: '#DBEAFE',
+    overflow: 'hidden',
+  },
+  navProgressBar: {
+    width: '65%',
+    height: '100%',
+    backgroundColor: '#144E95',
+  },
   initialLoadingOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
