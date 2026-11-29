@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Notifications from 'expo-notifications'
-import { useCallback, useEffect, useRef, useState, type ComponentType, type Ref } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type Ref } from 'react'
 import {
   ActivityIndicator,
   AppState,
@@ -21,6 +21,13 @@ import {
   type WebViewNavigation,
   type WebViewProps,
 } from 'react-native-webview'
+import { FallbackTabBar } from '../components/FallbackTabBar'
+import {
+  DEFAULT_WORKSPACE_TABS,
+  buildPreloadedScript,
+  isWorkspaceRoute,
+  type TabNavItem,
+} from '../lib/webview-enhancements'
 import {
   getBiometricStatus,
   isBiometricLockEnabled,
@@ -138,9 +145,27 @@ export default function LogisticsPortalScreen() {
     return () => sub.remove()
   }, [canGoBack])
 
+  const [initialLoading, setInitialLoading] = useState(true)
+  const [webSafeBottom, setWebSafeBottom] = useState<number | null>(null)
+  const [hasWebTabBar, setHasWebTabBar] = useState(false)
+  const [webPathname, setWebPathname] = useState('/')
+  const [knownTabs, setKnownTabs] = useState<TabNavItem[]>(DEFAULT_WORKSPACE_TABS)
+
+  useEffect(() => {
+    const safetyTimer = setTimeout(() => setInitialLoading(false), 3500)
+    return () => clearTimeout(safetyTimer)
+  }, [])
+
   const handleBridgeMessage = useCallback(
     async (event: WebViewMessageEvent) => {
-      let msg: { type?: string; enabled?: boolean } | null = null
+      let msg: {
+        type?: string
+        enabled?: boolean
+        pathname?: string
+        hasTabBar?: boolean
+        safeBottom?: number | null
+        tabs?: TabNavItem[] | null
+      } | null = null
       try {
         msg = JSON.parse(event.nativeEvent.data)
       } catch {
@@ -148,7 +173,13 @@ export default function LogisticsPortalScreen() {
       }
       if (!msg?.type) return
 
-      if (msg.type === 'request-push-token') {
+      if (msg.type === '__mm_layout_state') {
+        setInitialLoading(false)
+        if (typeof msg.pathname === 'string') setWebPathname(msg.pathname)
+        if (typeof msg.hasTabBar === 'boolean') setHasWebTabBar(msg.hasTabBar)
+        if (typeof msg.safeBottom === 'number') setWebSafeBottom(msg.safeBottom)
+        if (Array.isArray(msg.tabs) && msg.tabs.length > 0) setKnownTabs(msg.tabs)
+      } else if (msg.type === 'request-push-token') {
         const tok = pushToken ?? (await getExpoPushToken())
         if (tok) {
           setPushToken(tok)
@@ -163,21 +194,42 @@ export default function LogisticsPortalScreen() {
     [pushToken, postToWeb],
   )
 
-  const preloadedBridgeScript = pushToken
-    ? `window.__MM_PUSH_TOKEN__ = ${JSON.stringify({ token: pushToken, platform: Platform.OS })}; true;`
-    : 'true;'
+  const preloadedBridgeScript = useMemo(
+    () => buildPreloadedScript(pushToken ? { token: pushToken, platform: Platform.OS } : null),
+    [pushToken],
+  )
+
+  const webViewSource = useMemo(() => ({ uri: targetUrl }), [targetUrl])
+
+  const handleFallbackNavigate = useCallback((href: string, openMenu?: boolean) => {
+    const js = `if (typeof window.__MM_NAVIGATE__ === 'function') { window.__MM_NAVIGATE__(${JSON.stringify(href)}, ${Boolean(openMenu)}); } else { window.location.assign(${JSON.stringify(href)}); } true;`
+    webViewRef.current?.injectJavaScript(js)
+  }, [])
 
   // Avoid double bottom padding on Android: if the system Activity window already
   // stops above the 3-button navigation bar (screenHeight - rootHeight >= insets.bottom),
-  // extra bottom padding would push the web tab bar up leaving an empty white strip.
+  // no extra inset is needed. When edge-to-edge IS active, Android Chromium WebView
+  // already reports env(safe-area-inset-bottom) (> 4px), so React Native must keep
+  // paddingBottom = 0 to avoid pushing MobileTabBar up by a second nav-bar height.
   const screenHeight = Dimensions.get('screen').height
   const needsEdgeToEdgeBottomInset =
     Platform.OS === 'android' &&
     rootHeight !== null &&
     insets.bottom > 0 &&
     screenHeight - rootHeight < insets.bottom - 4
+  const webHandlesSafeBottom = webSafeBottom === null || webSafeBottom > 4
+  const showFallbackNav =
+    !hasWebTabBar && isWorkspaceRoute(webPathname) && !loadError && !initialLoading && !locked
+  const navBottomInset =
+    Platform.OS === 'ios' ? insets.bottom : needsEdgeToEdgeBottomInset ? insets.bottom : 0
   const paddingTop = insets.top
-  const paddingBottom = Platform.OS === 'ios' ? insets.bottom : needsEdgeToEdgeBottomInset ? insets.bottom : 0
+  const paddingBottom = showFallbackNav
+    ? 0
+    : Platform.OS === 'ios'
+      ? insets.bottom
+      : needsEdgeToEdgeBottomInset && !webHandlesSafeBottom
+        ? insets.bottom
+        : 0
 
   if (!lockChecked) {
     return (
@@ -209,36 +261,72 @@ export default function LogisticsPortalScreen() {
           </Pressable>
         </View>
       ) : (
-        <AppWebView
-          ref={webViewRef}
-          source={{ uri: targetUrl }}
-          style={styles.webview}
-          javaScriptEnabled
-          domStorageEnabled
-          cacheEnabled
-          cacheMode="LOAD_DEFAULT"
-          androidLayerType="hardware"
-          overScrollMode="never"
-          sharedCookiesEnabled
-          thirdPartyCookiesEnabled
-          allowsInlineMediaPlayback
-          mediaPlaybackRequiresUserAction={false}
-          mediaCapturePermissionGrantType="grant"
-          allowFileAccess
-          setSupportMultipleWindows={false}
-          allowsBackForwardNavigationGestures
-          pullToRefreshEnabled
-          injectedJavaScriptBeforeContentLoaded={preloadedBridgeScript}
-          onMessage={handleBridgeMessage}
-          onNavigationStateChange={(nav: WebViewNavigation) => setCanGoBack(nav.canGoBack)}
-          onOpenWindow={(e) => {
-            const url = e.nativeEvent?.targetUrl
-            if (url) Linking.openURL(url).catch(() => {})
-          }}
-          onError={(e) => {
-            setLoadError(e.nativeEvent.description || 'Check your internet connection and try again.')
-          }}
-        />
+        <>
+          <AppWebView
+            ref={webViewRef}
+            source={webViewSource}
+            style={styles.webview}
+            javaScriptEnabled
+            domStorageEnabled
+            cacheEnabled
+            cacheMode="LOAD_DEFAULT"
+            textZoom={100}
+            androidLayerType="hardware"
+            overScrollMode="never"
+            sharedCookiesEnabled
+            thirdPartyCookiesEnabled
+            allowsInlineMediaPlayback
+            mediaPlaybackRequiresUserAction={false}
+            mediaCapturePermissionGrantType="grant"
+            allowFileAccess
+            setSupportMultipleWindows={false}
+            allowsBackForwardNavigationGestures
+            pullToRefreshEnabled
+            injectedJavaScriptBeforeContentLoaded={preloadedBridgeScript}
+            onMessage={handleBridgeMessage}
+            onLoadProgress={(e) => {
+              if (e.nativeEvent.progress >= 0.7) setInitialLoading(false)
+            }}
+            onLoadEnd={() => {
+              setInitialLoading(false)
+              webViewRef.current?.injectJavaScript(
+                'if (typeof window.__MM_SYNC_LAYOUT__ === "function") window.__MM_SYNC_LAYOUT__(); true;',
+              )
+            }}
+            onNavigationStateChange={(nav: WebViewNavigation) => {
+              setCanGoBack(nav.canGoBack)
+              if (nav.url) {
+                try {
+                  setWebPathname(new URL(nav.url).pathname)
+                } catch {}
+              }
+            }}
+            onOpenWindow={(e) => {
+              const url = e.nativeEvent?.targetUrl
+              if (url) Linking.openURL(url).catch(() => {})
+            }}
+            onError={(e) => {
+              setInitialLoading(false)
+              setLoadError(e.nativeEvent.description || 'Check your internet connection and try again.')
+            }}
+          />
+
+          {showFallbackNav ? (
+            <FallbackTabBar
+              tabs={knownTabs}
+              pathname={webPathname}
+              bottomInset={navBottomInset}
+              onNavigate={handleFallbackNavigate}
+            />
+          ) : null}
+
+          {initialLoading && !locked ? (
+            <View pointerEvents="none" style={styles.initialLoadingOverlay}>
+              <ActivityIndicator size="large" color="#144E95" />
+              <Text style={styles.initialLoadingText}>Loading workspace…</Text>
+            </View>
+          ) : null}
+        </>
       )}
 
       {locked ? (
@@ -259,6 +347,14 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
   webview: { flex: 1, backgroundColor: '#FFFFFF' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: '#FFFFFF' },
+  initialLoadingOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  initialLoadingText: { fontSize: 14, fontWeight: '500', color: '#64748B' },
   lockOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
