@@ -116,7 +116,9 @@ jobs:
           cd ios
           mkdir -p build
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
-          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
+          PROJECT=$(find . -maxdepth 1 -name "*.xcodeproj" | head -n 1)
+          SCHEME=$(xcodebuild -list -project "$PROJECT" -json | jq -r '.project.schemes[0]')
+          echo "Building Workspace: $WORKSPACE with App Scheme: $SCHEME"
           PROFILE_UUID=$(python3 -c "import plistlib, re; f=open('$RUNNER_TEMP/profile.mobileprovision','rb').read(); m=re.search(rb'<\?xml.*?</plist>', f, re.DOTALL); print(plistlib.loads(m.group(0))['UUID'])")
           PROFILE_NAME=$(python3 -c "import plistlib, re; f=open('$RUNNER_TEMP/profile.mobileprovision','rb').read(); m=re.search(rb'<\?xml.*?</plist>', f, re.DOTALL); print(plistlib.loads(m.group(0))['Name'])")
           xcodebuild archive \
