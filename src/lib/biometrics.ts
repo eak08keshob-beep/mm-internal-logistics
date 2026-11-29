@@ -2,7 +2,7 @@ import * as LocalAuthentication from 'expo-local-authentication'
 import * as SecureStore from 'expo-secure-store'
 import { Platform } from 'react-native'
 
-const LOCK_ENABLED_KEY = 'mm.biometric.lock.enabled'
+const LOCK_ENABLED_KEY = 'mm_biometric_lock'
 
 export type BiometricKind = 'faceid' | 'touchid' | 'fingerprint' | 'face' | 'none'
 
@@ -31,7 +31,7 @@ async function detectKind(): Promise<BiometricKind> {
 
 export async function isBiometricLockEnabled(): Promise<boolean> {
   try {
-    return (await SecureStore.getItemAsync(LOCK_ENABLED_KEY)) === '1'
+    return (await SecureStore.getItemAsync(LOCK_ENABLED_KEY)) === 'on'
   } catch {
     return false
   }
@@ -54,11 +54,11 @@ export async function getBiometricStatus(error?: string): Promise<BiometricStatu
   }
 }
 
-export async function promptBiometric(reason = 'Unlock MM Internal Logistics'): Promise<boolean> {
+export async function promptBiometric(reason = 'Unlock MM Logistics'): Promise<boolean> {
   try {
     const res = await LocalAuthentication.authenticateAsync({
       promptMessage: reason,
-      cancelLabel: 'Cancel',
+      fallbackLabel: 'Use passcode',
       disableDeviceFallback: false,
     })
     return res.success
@@ -68,10 +68,10 @@ export async function promptBiometric(reason = 'Unlock MM Internal Logistics'): 
 }
 
 export async function setBiometricLockEnabled(next: boolean): Promise<BiometricStatus> {
-  const ok = await promptBiometric(next ? 'Enable biometric lock' : 'Disable biometric lock')
+  const ok = await promptBiometric(next ? 'Turn on app lock' : 'Turn off app lock')
   if (!ok) {
-    return getBiometricStatus('Verification was cancelled.')
+    return getBiometricStatus('Not changed. Authentication was cancelled.')
   }
-  await SecureStore.setItemAsync(LOCK_ENABLED_KEY, next ? '1' : '0').catch(() => {})
+  await SecureStore.setItemAsync(LOCK_ENABLED_KEY, next ? 'on' : 'off').catch(() => {})
   return getBiometricStatus()
 }
