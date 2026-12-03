@@ -1,6 +1,6 @@
 {
   "name": "mm-internal-logistics",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
