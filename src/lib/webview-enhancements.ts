@@ -458,15 +458,17 @@ export function buildPreloadedScript(
   }
 
   // ---- Layout & Safe-Area Probe ----
-  function measureSafeBottom() {
-    if (!document.body) return null;
+  function measureSafeInsets() {
+    if (!document.body) return { top: null, bottom: null };
     var probe = document.createElement('div');
     probe.style.cssText =
-      'position:fixed;bottom:0;left:0;height:0;padding-bottom:env(safe-area-inset-bottom,0px);pointer-events:none;visibility:hidden;';
+      'position:fixed;top:0;bottom:0;left:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);pointer-events:none;visibility:hidden;';
     document.body.appendChild(probe);
-    var val = parseFloat(window.getComputedStyle(probe).paddingBottom) || 0;
+    var cs = window.getComputedStyle(probe);
+    var top = parseFloat(cs.paddingTop) || 0;
+    var bottom = parseFloat(cs.paddingBottom) || 0;
     probe.remove();
-    return val;
+    return { top: top, bottom: bottom };
   }
 
   function readQuickNav() {
@@ -503,7 +505,7 @@ export function buildPreloadedScript(
 
   function syncLayout() {
     ensureStyles();
-    var safeBottom = measureSafeBottom();
+    var insets = measureSafeInsets();
     var navInfo = readQuickNav();
     var pathname = window.location.pathname || '/';
     if (pathname === '/login') {
@@ -523,7 +525,8 @@ export function buildPreloadedScript(
       type: '__mm_layout_state',
       pathname: pathname,
       hasTabBar: navInfo.hasTabBar,
-      safeBottom: safeBottom,
+      safeTop: insets.top,
+      safeBottom: insets.bottom,
       tabs: navInfo.tabs,
     };
     var sig = JSON.stringify(payload);

@@ -147,6 +147,7 @@ export default function LogisticsPortalScreen() {
 
   const [initialLoading, setInitialLoading] = useState(true)
   const [navBusy, setNavBusy] = useState(false)
+  const [webSafeTop, setWebSafeTop] = useState<number | null>(null)
   const [webSafeBottom, setWebSafeBottom] = useState<number | null>(null)
   const [hasWebTabBar, setHasWebTabBar] = useState(false)
   const [webPathname, setWebPathname] = useState('/')
@@ -165,6 +166,7 @@ export default function LogisticsPortalScreen() {
         busy?: boolean
         pathname?: string
         hasTabBar?: boolean
+        safeTop?: number | null
         safeBottom?: number | null
         tabs?: TabNavItem[] | null
       } | null = null
@@ -180,6 +182,7 @@ export default function LogisticsPortalScreen() {
         setNavBusy(false)
         if (typeof msg.pathname === 'string') setWebPathname(msg.pathname)
         if (typeof msg.hasTabBar === 'boolean') setHasWebTabBar(msg.hasTabBar)
+        if (typeof msg.safeTop === 'number') setWebSafeTop(msg.safeTop)
         if (typeof msg.safeBottom === 'number') setWebSafeBottom(msg.safeBottom)
         if (Array.isArray(msg.tabs) && msg.tabs.length > 0) setKnownTabs(msg.tabs)
       } else if (msg.type === '__mm_nav_state') {
@@ -222,12 +225,13 @@ export default function LogisticsPortalScreen() {
     rootHeight !== null &&
     insets.bottom > 0 &&
     screenHeight - rootHeight < insets.bottom - 4
+  const webHandlesSafeTop = webSafeTop !== null && webSafeTop > 4
   const webHandlesSafeBottom = webSafeBottom === null || webSafeBottom > 4
   const showFallbackNav =
     !hasWebTabBar && isWorkspaceRoute(webPathname) && !loadError && !initialLoading && !locked
   const navBottomInset =
     Platform.OS === 'ios' ? insets.bottom : needsEdgeToEdgeBottomInset ? insets.bottom : 0
-  const paddingTop = insets.top
+  const paddingTop = webHandlesSafeTop ? 0 : insets.top
   const paddingBottom = showFallbackNav
     ? 0
     : Platform.OS === 'ios'

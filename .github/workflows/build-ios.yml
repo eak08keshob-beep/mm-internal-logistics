@@ -242,25 +242,25 @@ jobs:
           if [ -z "$APK_FILE" ]; then
             APK_FILE=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
           fi
-          cp "$APK_FILE" ../dist-apk/MMInternalLogistics-v1.0.5-Preview.apk
+          cp "$APK_FILE" ../dist-apk/MMInternalLogistics-v1.0.6-Preview.apk
 
           AAB_FILE=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
           if [ -n "$AAB_FILE" ]; then
-            cp "$AAB_FILE" ../dist-aab/MMInternalLogistics-v1.0.5-PlayStore.aab
+            cp "$AAB_FILE" ../dist-aab/MMInternalLogistics-v1.0.6-PlayStore.aab
           fi
 
           ls -lh ../dist-apk ../dist-aab || true
 
       - name: 7. Verify Offline JS Bundle inside Standalone APK
         run: |
-          unzip -l dist-apk/MMInternalLogistics-v1.0.5-Preview.apk | grep -E "index\.android\.bundle|hermes" || (echo "ERROR: index.android.bundle is missing from APK!" && exit 1)
+          unzip -l dist-apk/MMInternalLogistics-v1.0.6-Preview.apk | grep -E "index\.android\.bundle|hermes" || (echo "ERROR: index.android.bundle is missing from APK!" && exit 1)
           echo "SUCCESS: Standalone APK contains offline JS bundle!"
 
       - name: 8. Upload Android Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MMInternalLogistics-v1.0.5-Android-Binaries
+          name: MMInternalLogistics-v1.0.6-Android-Binaries
           path: |
-            dist-apk/MMInternalLogistics-v1.0.5-Preview.apk
+            dist-apk/MMInternalLogistics-v1.0.6-Preview.apk
             dist-aab/*.aab
           retention-days: 30
