@@ -3,7 +3,7 @@
     "name": "MM Internal Logistics",
     "slug": "mminternallogistics-com",
     "scheme": "mmlogistics",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -16,7 +16,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.mminternallogistics.app",
       "appleTeamId": "DH67Z886MU",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "MM Logistics uses Face ID to keep your account locked when you're not using it.",
@@ -33,7 +33,7 @@
     },
     "android": {
       "package": "com.mminternallogistics.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.CAMERA",

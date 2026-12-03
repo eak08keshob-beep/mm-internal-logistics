@@ -146,14 +146,14 @@ jobs:
 
           SIGNED_IPA=$(find build/Export -name "*.ipa" | head -n 1)
           if [ -n "$SIGNED_IPA" ]; then
-            cp "$SIGNED_IPA" ../MMInternalLogistics-v1.0.4-Production.ipa
-            ls -lh ../MMInternalLogistics-v1.0.4-Production.ipa
+            cp "$SIGNED_IPA" ../MMInternalLogistics-v1.0.5-Production.ipa
+            ls -lh ../MMInternalLogistics-v1.0.5-Production.ipa
           else
             echo "Error: Signed IPA was not produced."
             exit 1
           fi
 
-          unzip -q -o ../MMInternalLogistics-v1.0.4-Production.ipa -d $RUNNER_TEMP/ipa_verify
+          unzip -q -o ../MMInternalLogistics-v1.0.5-Production.ipa -d $RUNNER_TEMP/ipa_verify
           codesign -d --entitlements :- $RUNNER_TEMP/ipa_verify/Payload/*.app > $RUNNER_TEMP/entitlements.xml || true
           cat $RUNNER_TEMP/entitlements.xml
           if grep -q "aps-environment" $RUNNER_TEMP/entitlements.xml && grep -q "production" $RUNNER_TEMP/entitlements.xml; then
@@ -167,8 +167,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MMInternalLogistics-v1.0.4-Signed-Production-IPA
-          path: MMInternalLogistics-v1.0.4-Production.ipa
+          name: MMInternalLogistics-v1.0.5-Signed-Production-IPA
+          path: MMInternalLogistics-v1.0.5-Production.ipa
           retention-days: 30
 
       - name: 11. Deploy Signed App to TestFlight via altool
@@ -184,7 +184,7 @@ jobs:
 
           xcrun altool --upload-app \
             --type ios \
-            --file MMInternalLogistics-v1.0.4-Production.ipa \
+            --file MMInternalLogistics-v1.0.5-Production.ipa \
             --apiKey "$APP_STORE_CONNECT_KEY_ID" \
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
             --show-progress
@@ -242,25 +242,25 @@ jobs:
           if [ -z "$APK_FILE" ]; then
             APK_FILE=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
           fi
-          cp "$APK_FILE" ../dist-apk/MMInternalLogistics-v1.0.4-Preview.apk
+          cp "$APK_FILE" ../dist-apk/MMInternalLogistics-v1.0.5-Preview.apk
 
           AAB_FILE=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
           if [ -n "$AAB_FILE" ]; then
-            cp "$AAB_FILE" ../dist-aab/MMInternalLogistics-v1.0.4-PlayStore.aab
+            cp "$AAB_FILE" ../dist-aab/MMInternalLogistics-v1.0.5-PlayStore.aab
           fi
 
           ls -lh ../dist-apk ../dist-aab || true
 
       - name: 7. Verify Offline JS Bundle inside Standalone APK
         run: |
-          unzip -l dist-apk/MMInternalLogistics-v1.0.4-Preview.apk | grep -E "index\.android\.bundle|hermes" || (echo "ERROR: index.android.bundle is missing from APK!" && exit 1)
+          unzip -l dist-apk/MMInternalLogistics-v1.0.5-Preview.apk | grep -E "index\.android\.bundle|hermes" || (echo "ERROR: index.android.bundle is missing from APK!" && exit 1)
           echo "SUCCESS: Standalone APK contains offline JS bundle!"
 
       - name: 8. Upload Android Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MMInternalLogistics-v1.0.4-Android-Binaries
+          name: MMInternalLogistics-v1.0.5-Android-Binaries
           path: |
-            dist-apk/MMInternalLogistics-v1.0.4-Preview.apk
+            dist-apk/MMInternalLogistics-v1.0.5-Preview.apk
             dist-aab/*.aab
           retention-days: 30
