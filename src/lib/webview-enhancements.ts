@@ -18,10 +18,11 @@ const NON_WORKSPACE_PREFIXES = [
   '/shop',
   '/device-labels',
   '/outsource-labels',
+  '/accessory-labels',
 ]
 
 export function isWorkspaceRoute(pathname: string): boolean {
-  if (!pathname) return false
+  if (!pathname || pathname === '/') return false
   return !NON_WORKSPACE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   )
@@ -423,7 +424,7 @@ export function buildPreloadedScript(
     warmedOnce = true;
 
     setTimeout(function () {
-      var warmDocs = ['/', '/shipments', '/jobs', '/stock', '/stock/devices'];
+      var warmDocs = ['/', '/hub', '/shipments', '/jobs', '/stock', '/stock/devices'];
       var head = document.head || document.documentElement;
       if (head) {
         for (var i = 0; i < warmDocs.length; i++) {
