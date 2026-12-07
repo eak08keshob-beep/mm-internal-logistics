@@ -38,6 +38,7 @@ export function isWorkspaceRoute(pathname: string): boolean {
  */
 export function buildPreloadedScript(
   pushPayload: { token: string; platform: string } | null,
+  platformOs: string = 'unknown',
 ): string {
   const pushLine = pushPayload
     ? `window.__MM_PUSH_TOKEN__ = ${JSON.stringify(pushPayload)};`
@@ -45,6 +46,7 @@ export function buildPreloadedScript(
 
   return `
 (function () {
+  window.__MM_NATIVE__ = { platform: ${JSON.stringify(platformOs)} };
   ${pushLine}
   if (window.__MM_ENHANCE_INSTALLED__) {
     if (typeof window.__MM_SYNC_LAYOUT__ === 'function') window.__MM_SYNC_LAYOUT__();

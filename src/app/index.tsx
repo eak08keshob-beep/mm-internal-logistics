@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type Ref } from 'react'
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   BackHandler,
   Dimensions,
@@ -21,6 +22,7 @@ import {
   type WebViewNavigation,
   type WebViewProps,
 } from 'react-native-webview'
+import { nativeWallet } from '../../modules/mm-wallet'
 import { FallbackTabBar } from '../components/FallbackTabBar'
 import {
   DEFAULT_WORKSPACE_TABS,
@@ -50,6 +52,15 @@ function resolveAppUrl(raw: unknown): string | null {
     if (ALLOWED_HOSTS.has(parsed.hostname)) return parsed.toString()
   } catch {}
   return null
+}
+
+function isWalletPass(url: string): boolean {
+  try {
+    const { pathname } = new URL(url)
+    return /^\/api\/logistics\/badge\/[^/]+\/pass$/.test(pathname) || pathname.endsWith('.pkpass')
+  } catch {
+    return false
+  }
 }
 
 export default function LogisticsPortalScreen() {
@@ -147,6 +158,7 @@ export default function LogisticsPortalScreen() {
 
   const [initialLoading, setInitialLoading] = useState(true)
   const [navBusy, setNavBusy] = useState(false)
+  const [addingPass, setAddingPass] = useState(false)
   const [webSafeTop, setWebSafeTop] = useState<number | null>(null)
   const [webSafeBottom, setWebSafeBottom] = useState<number | null>(null)
   const [hasWebTabBar, setHasWebTabBar] = useState(false)
@@ -203,9 +215,27 @@ export default function LogisticsPortalScreen() {
   )
 
   const preloadedBridgeScript = useMemo(
-    () => buildPreloadedScript(pushToken ? { token: pushToken, platform: Platform.OS } : null),
+    () => buildPreloadedScript(pushToken ? { token: pushToken, platform: Platform.OS } : null, Platform.OS),
     [pushToken],
   )
+
+  const addPass = useCallback(async (url: string) => {
+    if (!nativeWallet) return
+    setAddingPass(true)
+    try {
+      const result = await nativeWallet.addPassFromUrl(url)
+      if (result === 'added') {
+        Alert.alert('Added to Apple Wallet', 'Your MM Logistics badge is now in your Wallet.')
+      } else if (result === 'alreadyAdded') {
+        Alert.alert('Already in Apple Wallet', 'This badge is already in your Wallet.')
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Please try again.'
+      Alert.alert("Couldn't add to Apple Wallet", message)
+    } finally {
+      setAddingPass(false)
+    }
+  }, [])
 
   const webViewSource = useMemo(() => ({ uri: targetUrl }), [targetUrl])
 
@@ -275,6 +305,7 @@ export default function LogisticsPortalScreen() {
             ref={webViewRef}
             source={webViewSource}
             style={styles.webview}
+            applicationNameForUserAgent="MMLogisticsApp/1.0"
             javaScriptEnabled
             domStorageEnabled
             cacheEnabled
@@ -317,6 +348,17 @@ export default function LogisticsPortalScreen() {
               const url = e.nativeEvent?.targetUrl
               if (url) Linking.openURL(url).catch(() => {})
             }}
+            onShouldStartLoadWithRequest={(req) => {
+              if (req.url.startsWith('http') && isWalletPass(req.url)) {
+                if (nativeWallet) {
+                  if (!addingPass) addPass(req.url)
+                } else {
+                  Linking.openURL(req.url).catch(() => {})
+                }
+                return false
+              }
+              return true
+            }}
             onError={(e) => {
               setInitialLoading(false)
               setNavBusy(false)
@@ -343,6 +385,15 @@ export default function LogisticsPortalScreen() {
             <View pointerEvents="none" style={styles.initialLoadingOverlay}>
               <ActivityIndicator size="large" color="#144E95" />
               <Text style={styles.initialLoadingText}>Loading workspace…</Text>
+            </View>
+          ) : null}
+
+          {addingPass ? (
+            <View style={styles.passLoadingOverlay} accessibilityLiveRegion="polite">
+              <View style={styles.passLoadingCard}>
+                <ActivityIndicator size="large" color="#144E95" />
+                <Text style={styles.initialLoadingText}>Preparing your Wallet pass…</Text>
+              </View>
             </View>
           ) : null}
         </>
@@ -388,6 +439,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   initialLoadingText: { fontSize: 14, fontWeight: '500', color: '#64748B' },
+  passLoadingOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.35)',
+  },
+  passLoadingCard: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 24,
+    paddingVertical: 20,
+    borderRadius: 16,
+    alignItems: 'center',
+    gap: 12,
+  },
   lockOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
