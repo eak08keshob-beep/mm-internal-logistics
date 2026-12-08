@@ -12,6 +12,8 @@ export const DEFAULT_WORKSPACE_TABS: TabNavItem[] = [
 // Routes where the workspace bottom bar should not appear (auth, kiosk, shop, public portals, print sheets)
 const NON_WORKSPACE_PREFIXES = [
   '/login',
+  '/demo',
+  '/portal',
   '/clock/kiosk',
   '/contractor',
   '/complaint-intake',
